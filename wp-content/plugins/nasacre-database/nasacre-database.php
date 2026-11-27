@@ -101,7 +101,7 @@ function nasacre_database_shortcode($atts)
                                         $positionId = absint($position['id'] ?? 0);
                                         $positionTitle = (string) ($position['title'] ?? 'Contact');
                                         $email = sanitize_email($contact['email'] ?? '');
-                                        $hideEmail = in_array(strtolower($positionTitle), ['chair', 'advisor', 'adviser'], true);
+                                        $hideEmail = in_array(strtolower($positionTitle), ['chair', 'vice chair', 'advisor', 'adviser'], true);
                                         unset($positions[$positionId]);
                                         ?>
                                         <li class="flex justify-between border-b border-blue-900 py-2">
