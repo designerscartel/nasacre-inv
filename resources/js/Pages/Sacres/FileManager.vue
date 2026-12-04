@@ -21,8 +21,7 @@
 
                         <div class="flex items-center">
                             <div class="ml-4 align-middle">
-                                <div>{{ file.year }} - {{ file.display_name }}</div>
-                                <div class="text-xs text-gray-400">{{ file.filename }}</div>
+                                <div>{{ file.year }}</div>
                             </div>
                         </div>
 

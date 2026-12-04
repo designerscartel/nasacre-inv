@@ -19,15 +19,24 @@ class PlaceOfInterestController extends Controller
             'search' => ['nullable', 'string', 'max:255'],
             'region' => ['nullable', 'integer', 'exists:regions,id'],
             'type' => ['nullable', 'in:poi,speaker'],
+            'status' => ['nullable', 'in:live,draft'],
         ]);
 
         $places = PlaceOfInterest::query()
             ->with(['regions:id,title', 'religion:id,name'])
             ->when($filters['search'] ?? null, function ($query, $search) {
-                $query->where(function ($query) use ($search) {
-                    $query->where('name', 'like', "%{$search}%")
-                        ->orWhereHas('religion', fn ($query) => $query->where('name', 'like', "%{$search}%"))
-                        ->orWhere('contact_name', 'like', "%{$search}%");
+                // Match entries containing any of the search words, so
+                // "Cathy Lightowler" also finds "Catherine Lightowler".
+                $words = preg_split('/\s+/', trim($search), -1, PREG_SPLIT_NO_EMPTY);
+
+                $query->where(function ($query) use ($words) {
+                    foreach ($words as $word) {
+                        $query->orWhere('name', 'like', "%{$word}%")
+                            ->orWhere('contact_name', 'like', "%{$word}%")
+                            ->orWhere('organisation_email', 'like', "%{$word}%")
+                            ->orWhere('personal_email', 'like', "%{$word}%")
+                            ->orWhereHas('religion', fn ($query) => $query->where('name', 'like', "%{$word}%"));
+                    }
                 });
             })
             ->when($filters['region'] ?? null, function ($query, $region) {
@@ -35,6 +44,9 @@ class PlaceOfInterestController extends Controller
             })
             ->when($filters['type'] ?? null, function ($query, $type) {
                 $query->where($type === 'poi' ? 'is_place_of_interest' : 'is_school_speaker', true);
+            })
+            ->when($filters['status'] ?? null, function ($query, $status) {
+                $query->where('do_not_list', $status === 'draft');
             })
             ->orderBy('name')
             ->paginate(25)
@@ -48,8 +60,20 @@ class PlaceOfInterestController extends Controller
                 'search' => $filters['search'] ?? '',
                 'region' => $filters['region'] ?? '',
                 'type' => $filters['type'] ?? '',
+                'status' => $filters['status'] ?? '',
             ],
+            'draftCount' => PlaceOfInterest::query()->where('do_not_list', true)->count(),
         ]);
+    }
+
+    public function create(): Response
+    {
+        return $this->renderForm(null);
+    }
+
+    public function edit(PlaceOfInterest $place): Response
+    {
+        return $this->renderForm($place->load('regions:id'));
     }
 
     public function store(Request $request): RedirectResponse
@@ -61,7 +85,8 @@ class PlaceOfInterestController extends Controller
         $place = PlaceOfInterest::create($data);
         $place->regions()->sync($regionIds);
 
-        return back(303)->with('success', 'RE Hub entry created.');
+        return redirect()->to($this->listUrl($request->input('return_to')), 303)
+            ->with('success', "{$place->name} has been added.");
     }
 
     public function update(Request $request, PlaceOfInterest $place): RedirectResponse
@@ -73,7 +98,21 @@ class PlaceOfInterestController extends Controller
         $place->update($data);
         $place->regions()->sync($regionIds);
 
-        return back(303)->with('success', 'RE Hub entry updated.');
+        return redirect()->to($this->listUrl($request->input('return_to')), 303)
+            ->with('success', "{$place->name} has been saved.");
+    }
+
+    public function updateLive(Request $request, PlaceOfInterest $place): RedirectResponse
+    {
+        $data = $request->validate([
+            'live' => ['required', 'boolean'],
+        ]);
+
+        $place->update(['do_not_list' => ! $data['live']]);
+
+        return back(303)->with('success', $data['live']
+            ? "{$place->name} is now live."
+            : "{$place->name} has been moved to drafts.");
     }
 
     public function destroy(PlaceOfInterest $place): RedirectResponse
@@ -82,6 +121,33 @@ class PlaceOfInterestController extends Controller
         $place->delete();
 
         return back(303)->with('success', 'RE Hub entry deleted.');
+    }
+
+    private function renderForm(?PlaceOfInterest $place): Response
+    {
+        return Inertia::render('Places/Edit', [
+            'place' => $place ? array_merge($place->only([
+                'id', 'name', 'is_place_of_interest', 'is_school_speaker', 'religion_id', 'contact_name',
+                'organisation_email', 'personal_email', 'phone', 'website', 'last_training',
+                'charge_to_speak', 'notes', 'do_not_list', 'spreadsheet_status',
+            ]), ['region_ids' => $place->regions->pluck('id')->all()]) : null,
+            'regions' => Region::query()->orderBy('title')->get(['id', 'title']),
+            'religions' => Religion::query()->orderBy('name')->get(['id', 'name']),
+            'returnTo' => $this->listUrl(url()->previous()),
+        ]);
+    }
+
+    /**
+     * Send people back to the RE Hubs list they came from (keeping its
+     * search and filters), never to another page or site.
+     */
+    private function listUrl(?string $url): string
+    {
+        $index = route('places.index');
+
+        return is_string($url) && ($url === $index || str_starts_with($url, $index . '?'))
+            ? $url
+            : $index;
     }
 
     private function validatePlace(Request $request): array

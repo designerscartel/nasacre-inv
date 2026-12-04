@@ -29,6 +29,7 @@ class PlaceOfInterest extends Model
         'charge_to_speak',
         'notes',
         'do_not_list',
+        'spreadsheet_status',
         'source_key',
     ];
 

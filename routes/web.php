@@ -71,7 +71,10 @@ Route::group(['middleware' => config('jetstream.middleware', ['web'])], function
         // Places of Interest
         Route::get('/places', [\App\Http\Controllers\PlaceOfInterestController::class, 'index'])->name('places.index');
         Route::post('/places', [\App\Http\Controllers\PlaceOfInterestController::class, 'store'])->name('places.store');
+        Route::get('/places/create', [\App\Http\Controllers\PlaceOfInterestController::class, 'create'])->name('places.create');
+        Route::get('/places/{place}/edit', [\App\Http\Controllers\PlaceOfInterestController::class, 'edit'])->name('places.edit');
         Route::put('/places/{place}', [\App\Http\Controllers\PlaceOfInterestController::class, 'update'])->name('places.update');
+        Route::patch('/places/{place}/live', [\App\Http\Controllers\PlaceOfInterestController::class, 'updateLive'])->name('places.live');
         Route::delete('/places/{place}', [\App\Http\Controllers\PlaceOfInterestController::class, 'destroy'])->name('places.destroy');
 
         // Campaign

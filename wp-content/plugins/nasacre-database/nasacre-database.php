@@ -126,9 +126,10 @@ function nasacre_database_shortcode($atts)
                                     <?php foreach ($files as $file) : ?>
                                         <?php
                                         $reportUrl = $reportApiUrl . '/' . $sacreId . '/files/' . absint($file['id'] ?? 0);
+                                        $year = trim((string) ($file['year'] ?? ''));
                                         $displayName = trim((string) ($file['display_name'] ?? ''));
                                         $fileName = trim((string) ($file['filename'] ?? ''));
-                                        $linkText = $displayName !== '' ? $displayName : $fileName;
+                                        $linkText = $year !== '' ? $year : ($displayName !== '' ? $displayName : $fileName);
                                         ?>
                                         <li class="flex justify-between border-b border-blue-900 py-2">
                                             <a target="_blank" rel="noopener noreferrer" class="block w-full cursor-pointer hover:text-orange-900" href="<?php echo esc_url($reportUrl); ?>">

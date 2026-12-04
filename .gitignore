@@ -9,3 +9,4 @@
 /database/*.sql
 .DS_Store
 .idea/
+/storage/*.xlsx
